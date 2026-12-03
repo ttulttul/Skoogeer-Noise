@@ -82,6 +82,10 @@ if __package__:
         NODE_CLASS_MAPPINGS as BOUNDING_BOX_NODE_CLASS_MAPPINGS,
         NODE_DISPLAY_NAME_MAPPINGS as BOUNDING_BOX_DISPLAY_NAME_MAPPINGS,
     )
+    from .src.image_channel_match import (  # type: ignore[attr-defined] # noqa: F401
+        NODE_CLASS_MAPPINGS as IMAGE_CHANNEL_MATCH_NODE_CLASS_MAPPINGS,
+        NODE_DISPLAY_NAME_MAPPINGS as IMAGE_CHANNEL_MATCH_DISPLAY_NAME_MAPPINGS,
+    )
 else:  # pragma: no cover - direct execution fallback
     _ROOT_DIR = pathlib.Path(__file__).resolve().parent
     _load_module_from_path("masking", _ROOT_DIR / "src" / "masking.py")
@@ -107,6 +111,9 @@ else:  # pragma: no cover - direct execution fallback
     random_float_module = _load_module_from_path("random_float", _ROOT_DIR / "src" / "random_float.py")
     image_compare_module = _load_module_from_path("image_compare", _ROOT_DIR / "src" / "image_compare.py")
     bounding_box_module = _load_module_from_path("mask_bounding_box", _ROOT_DIR / "src" / "mask_bounding_box.py")
+    image_channel_match_module = _load_module_from_path(
+        "image_channel_match", _ROOT_DIR / "src" / "image_channel_match.py"
+    )
 
     STATS_NODE_CLASS_MAPPINGS = getattr(stats_module, "NODE_CLASS_MAPPINGS")
     STATS_DISPLAY_NAME_MAPPINGS = getattr(stats_module, "NODE_DISPLAY_NAME_MAPPINGS")
@@ -140,6 +147,8 @@ else:  # pragma: no cover - direct execution fallback
     IMAGE_COMPARE_DISPLAY_NAME_MAPPINGS = getattr(image_compare_module, "NODE_DISPLAY_NAME_MAPPINGS")
     BOUNDING_BOX_NODE_CLASS_MAPPINGS = getattr(bounding_box_module, "NODE_CLASS_MAPPINGS")
     BOUNDING_BOX_DISPLAY_NAME_MAPPINGS = getattr(bounding_box_module, "NODE_DISPLAY_NAME_MAPPINGS")
+    IMAGE_CHANNEL_MATCH_NODE_CLASS_MAPPINGS = getattr(image_channel_match_module, "NODE_CLASS_MAPPINGS")
+    IMAGE_CHANNEL_MATCH_DISPLAY_NAME_MAPPINGS = getattr(image_channel_match_module, "NODE_DISPLAY_NAME_MAPPINGS")
 
 NODE_CLASS_MAPPINGS: Dict[str, Any] = {
     **DRAG_NODE_CLASS_MAPPINGS,
@@ -157,6 +166,7 @@ NODE_CLASS_MAPPINGS: Dict[str, Any] = {
     **RANDOM_FLOAT_NODE_CLASS_MAPPINGS,
     **IMAGE_COMPARE_NODE_CLASS_MAPPINGS,
     **BOUNDING_BOX_NODE_CLASS_MAPPINGS,
+    **IMAGE_CHANNEL_MATCH_NODE_CLASS_MAPPINGS,
     **STATS_NODE_CLASS_MAPPINGS,
 }
 NODE_DISPLAY_NAME_MAPPINGS: Dict[str, str] = {
@@ -175,6 +185,7 @@ NODE_DISPLAY_NAME_MAPPINGS: Dict[str, str] = {
     **RANDOM_FLOAT_DISPLAY_NAME_MAPPINGS,
     **IMAGE_COMPARE_DISPLAY_NAME_MAPPINGS,
     **BOUNDING_BOX_DISPLAY_NAME_MAPPINGS,
+    **IMAGE_CHANNEL_MATCH_DISPLAY_NAME_MAPPINGS,
     **STATS_DISPLAY_NAME_MAPPINGS,
 }
 

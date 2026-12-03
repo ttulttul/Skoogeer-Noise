@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.64 - 2026-12-03
+- Added `Image Channel Match` (`image/color`), the `IMAGE` counterpart of `Latent Channel Match`. It transfers each channel's mean and standard deviation from a `reference` image onto a `target` image in the chosen `color_space`, with the same `mix` and optional `mask` inputs.
+- `color_space` offers perceptual spaces (`oklab` (default), `oklch`, `cielab`, `cielch` (HCL), `xyz`) and device/workflow spaces (`srgb`, `display_p3`, `adobe_rgb`, `cmyk`, `acescg`, `linear_srgb` (Rec. 709 primaries)). Images are treated as sRGB, converted into the space, matched, and converted back to sRGB, clamped to `0..1`.
+- In `oklch` and `cielch`, lightness and chroma get mean/std transfer and hue is rotated so its chroma-weighted circular mean matches the reference; hue spread is kept. `cmyk` is a naive device conversion with no ink profile, so its match is approximate. Extended-gamut CMYK+ (ECG) is not offered because it needs press-specific ink characterisation.
+
 ## 1.2.63 - 2026-11-19
 - Added `Random Float` (`utils/random`), which emits seeded random floats between `min` and `max`. `count` sets how many: `1` acts as a single `FLOAT`, and a larger count gives a `FLOAT` list so downstream nodes run once per value. Raising `count` keeps the earlier values unchanged.
 

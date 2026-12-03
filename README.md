@@ -166,6 +166,7 @@ Flux.2 VAEs patchify 2x2 at the final downscale step, producing 128-channel late
 | [LatentToBatch](#latenttobatch) | `latent/batch` | `LATENT` |
 | [Latent Channel Stats Preview](#latent-channel-stats-preview) | `latent/debug` | `IMAGE` |
 | [Image Compare (Side by Side)](#image-compare-side-by-side) | `image/compare` | `IMAGE` |
+| [Image Channel Match](#image-channel-match) | `image/color` | `IMAGE` |
 | [Latent Channel Linear Transform](#latent-channel-linear-transform) | `latent/channel` | `LATENT` |
 | [Latent Channel Nonlinear Transform](#latent-channel-nonlinear-transform) | `latent/channel` | `LATENT` |
 | [Latent Channel Merge](#latent-channel-merge) | `latent/channel` | `LATENT` |
@@ -1180,6 +1181,50 @@ Transfers the **per-channel mean and standard deviation** from a **reference** l
 - The reference latent can either flatten to one sample or to the same flattened sample count as the target. A single reference sample broadcasts across the target batch.
 - Spatial sizes may differ between reference and target because only channel statistics are transferred.
 - This is useful for latent-space “palette transfer” or for normalizing one latent toward another latent’s overall channel distribution before downstream blending or decoding.
+
+---
+
+#### Image Channel Match
+
+The `IMAGE` counterpart of [Latent Channel Match](#latent-channel-match): transfers the **per-channel mean and standard deviation** from a **reference** image onto a **target** image, in a colour space you choose. This is a classic statistical colour transfer (as in Reinhard et al.), and the space decides what "channel" means.
+
+- **Menu category:** `image/color`
+- **Returns:** `IMAGE`
+
+![Image Channel Match: a sunset target matched to a teal/violet reference in each colour space](docs/examples/image-channel-match.png)
+
+##### Inputs
+
+| Field | Type | Default | Range/Options | Notes |
+|------|------|---------|--------------|------|
+| `target` | `IMAGE` | – | – | Image whose colours will be matched to the reference. |
+| `reference` | `IMAGE` | – | – | Image providing the per-channel mean/std to transfer. |
+| `color_space` | enum | `oklab` | see below | Space the statistics are matched in. |
+| `mix` | `FLOAT` | `1.0` | `0.0..1.0` | Blend factor between the original target and the fully matched result. |
+| `mask` | `MASK` | – | – | Optional mask to limit the matched result spatially. |
+
+##### Colour spaces
+
+| Value | Channels | Good for |
+|------|----------|----------|
+| `oklab` | L, a, b | Perceptual matching with even hue and lightness; a good default. |
+| `oklch` | L, C, h | Oklab in polar form; matches lightness and colourfulness, rotates hue. |
+| `cielab` | L*, a*, b* (D65) | Classic perceptual matching where distance approximates Delta E. |
+| `cielch` | L*, C*, h (D65) | CIELCh / HCL: CIELAB in polar form. |
+| `xyz` | X, Y, Z (D65) | CIE 1931 device-independent tristimulus values. |
+| `srgb` | R, G, B (encoded) | Matching for screen and web output. |
+| `display_p3` | R, G, B (encoded) | Wide-gamut displays. |
+| `adobe_rgb` | R, G, B (gamma 2.2) | Print-bound photography workflows. |
+| `cmyk` | C, M, Y, K | Naive subtractive ink split, no ICC profile. |
+| `acescg` | R, G, B (AP1, linear) | Scene-linear VFX and 3D work. |
+| `linear_srgb` | R, G, B (linear) | Linear light with sRGB / Rec. 709 primaries. |
+
+##### Notes
+
+- Images are treated as sRGB (ComfyUI's convention), converted into the chosen space, matched, then converted back to sRGB and clamped to `0..1`. Colours a wide-gamut match pushes outside sRGB are clipped.
+- In `oklch` and `cielch`, hue is an angle, so it is rotated to put its chroma-weighted circular mean on the reference's rather than having its spread scaled. Lightness and chroma get the usual mean/std transfer.
+- `cmyk` turns three values into four inks, so its match is approximate. Extended-gamut CMYK+ (orange, green, violet inks) is not offered: it needs a press-specific ink characterisation to mean anything.
+- The reference may be a single image (broadcast across the target batch) or the same batch size as the target, and may be a different size. Alpha in a 4-channel image passes through unchanged.
 
 ---
 
