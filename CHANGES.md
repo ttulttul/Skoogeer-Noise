@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.65 - 2026-12-03
+- `Image Channel Match` has a new optional `reference_mask` input. When it is connected, the reference statistics come only from masked reference pixels, each weighted by its mask value, so a face can be matched to the skin in the reference rather than to the whole frame. Unconnected, every reference pixel counts, as before.
+- The mask is resized to the reference and may have batch 1 or the reference's batch size. A reference sample whose mask is entirely zero falls back to all of its pixels and logs a warning. In `oklch` and `cielch` the mask also weights the hue rotation.
+
 ## 1.2.64 - 2026-12-03
 - Added `Image Channel Match` (`image/color`), the `IMAGE` counterpart of `Latent Channel Match`. It transfers each channel's mean and standard deviation from a `reference` image onto a `target` image in the chosen `color_space`, with the same `mix` and optional `mask` inputs.
 - `color_space` offers perceptual spaces (`oklab` (default), `oklch`, `cielab`, `cielch` (HCL), `xyz`) and device/workflow spaces (`srgb`, `display_p3`, `adobe_rgb`, `cmyk`, `acescg`, `linear_srgb` (Rec. 709 primaries)). Images are treated as sRGB, converted into the space, matched, and converted back to sRGB, clamped to `0..1`.

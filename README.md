@@ -1201,7 +1201,8 @@ The `IMAGE` counterpart of [Latent Channel Match](#latent-channel-match): transf
 | `reference` | `IMAGE` | – | – | Image providing the per-channel mean/std to transfer. |
 | `color_space` | enum | `oklab` | see below | Space the statistics are matched in. |
 | `mix` | `FLOAT` | `1.0` | `0.0..1.0` | Blend factor between the original target and the fully matched result. |
-| `mask` | `MASK` | – | – | Optional mask to limit the matched result spatially. |
+| `mask` | `MASK` | – | – | Optional mask to limit which target pixels change. It does not affect the statistics. |
+| `reference_mask` | `MASK` | – | – | Optional mask on the reference. When connected, the reference statistics come only from masked pixels, weighted by mask value. |
 
 ##### Colour spaces
 
@@ -1224,6 +1225,10 @@ The `IMAGE` counterpart of [Latent Channel Match](#latent-channel-match): transf
 - Images are treated as sRGB (ComfyUI's convention), converted into the chosen space, matched, then converted back to sRGB and clamped to `0..1`. Colours a wide-gamut match pushes outside sRGB are clipped.
 - In `oklch` and `cielch`, hue is an angle, so it is rotated to put its chroma-weighted circular mean on the reference's rather than having its spread scaled. Lightness and chroma get the usual mean/std transfer.
 - `cmyk` turns three values into four inks, so its match is approximate. Extended-gamut CMYK+ (orange, green, violet inks) is not offered: it needs a press-specific ink characterisation to mean anything.
+- `mask` and `reference_mask` do different jobs. `mask` chooses which target pixels are changed. `reference_mask` chooses which reference pixels the colours are sampled from, with a mask value of `0.5` counting half as much as `1.0`. The target's own statistics always come from the whole target image. `reference_mask` is resized to the reference and may have batch 1 or the reference's batch. A reference sample whose mask is entirely zero falls back to all of its pixels, with a warning.
+
+![reference_mask: the same target matched to the whole reference, its left half, its right half, and a left-to-right gradient mask](docs/examples/image-channel-match-reference-mask.png)
+
 - The reference may be a single image (broadcast across the target batch) or the same batch size as the target, and may be a different size. Alpha in a 4-channel image passes through unchanged.
 
 ---

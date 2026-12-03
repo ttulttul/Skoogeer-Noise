@@ -282,10 +282,18 @@ COLOR_SPACES: Dict[str, ColorSpace] = {
 # ---------------------------------------------------------------------------
 
 
-def _mean_std(values: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-    mean = values.mean(dim=(2, 3), keepdim=True)
-    std = values.std(dim=(2, 3), unbiased=False, keepdim=True).clamp_min(_EPS)
-    return mean, std
+def _mean_std(
+    values: torch.Tensor, weights: Optional[torch.Tensor] = None
+) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Per-channel mean/std over H,W, optionally weighted by a (B,1,H,W) map."""
+    if weights is None:
+        mean = values.mean(dim=(2, 3), keepdim=True)
+        std = values.std(dim=(2, 3), unbiased=False, keepdim=True).clamp_min(_EPS)
+        return mean, std
+    total = weights.sum(dim=(2, 3), keepdim=True)
+    mean = (values * weights).sum(dim=(2, 3), keepdim=True) / total
+    variance = (((values - mean) ** 2) * weights).sum(dim=(2, 3), keepdim=True) / total
+    return mean, variance.clamp_min(0.0).sqrt().clamp_min(_EPS)
 
 
 def _circular_mean(angles: torch.Tensor, weights: torch.Tensor) -> torch.Tensor:
@@ -296,7 +304,10 @@ def _circular_mean(angles: torch.Tensor, weights: torch.Tensor) -> torch.Tensor:
 
 
 def match_channel_stats(
-    target: torch.Tensor, reference: torch.Tensor, space: ColorSpace
+    target: torch.Tensor,
+    reference: torch.Tensor,
+    space: ColorSpace,
+    reference_weights: Optional[torch.Tensor] = None,
 ) -> torch.Tensor:
     """Match per-channel mean/std of ``target`` to ``reference`` inside ``space``.
 
@@ -304,6 +315,10 @@ def match_channel_stats(
     transfer. A hue channel is rotated so its chroma-weighted circular mean matches the
     reference; its spread is kept, since scaling an angle's spread wraps colours around
     the hue wheel. Returns gamma-encoded sRGB, unclamped.
+
+    ``reference_weights`` is an optional (B,1,H,W) map, with the reference's batch and
+    size, that weights each reference pixel's contribution to the reference stats. Every
+    sample in it must have a positive total.
     """
     if int(reference.shape[0]) not in (1, int(target.shape[0])):
         raise ValueError(
@@ -314,7 +329,9 @@ def match_channel_stats(
     tgt = space.forward(target)
     ref = space.forward(reference.to(device=target.device, dtype=target.dtype))
 
-    ref_mean, ref_std = _mean_std(ref)
+    if reference_weights is not None:
+        reference_weights = reference_weights.to(device=ref.device, dtype=ref.dtype)
+    ref_mean, ref_std = _mean_std(ref, reference_weights)
     tgt_mean, tgt_std = _mean_std(tgt)
     matched = (tgt - tgt_mean) * (ref_std / tgt_std) + ref_mean
 
@@ -322,12 +339,45 @@ def match_channel_stats(
         hue = space.hue_channel
         chroma = space.chroma_channel
         tgt_hue = tgt[:, hue : hue + 1]
-        ref_shift = _circular_mean(ref[:, hue : hue + 1], ref[:, chroma : chroma + 1])
+        ref_hue_weights = ref[:, chroma : chroma + 1]
+        if reference_weights is not None:
+            ref_hue_weights = ref_hue_weights * reference_weights
+        ref_shift = _circular_mean(ref[:, hue : hue + 1], ref_hue_weights)
         tgt_shift = _circular_mean(tgt_hue, tgt[:, chroma : chroma + 1])
         matched[:, hue : hue + 1] = tgt_hue + (ref_shift - tgt_shift)
         matched[:, chroma : chroma + 1] = matched[:, chroma : chroma + 1].clamp_min(0.0)
 
     return space.inverse(matched)
+
+
+def _reference_weights(reference_mask, reference: torch.Tensor) -> Optional[torch.Tensor]:
+    """Turn a reference MASK into (B,1,H,W) weights at the reference's batch and size.
+
+    Samples whose mask is entirely zero fall back to uniform weights (every pixel), with
+    a warning, so an empty mask behaves like an unconnected one instead of dividing by zero.
+    """
+    if not isinstance(reference_mask, torch.Tensor):
+        raise TypeError(f"reference_mask must be a torch.Tensor, got {type(reference_mask)}.")
+    try:
+        weights = prepare_mask_nchw(
+            reference_mask,
+            batch_size=int(reference.shape[0]),
+            height=int(reference.shape[-2]),
+            width=int(reference.shape[-1]),
+            device=reference.device,
+        )
+    except ValueError as exc:
+        raise ValueError(
+            f"reference_mask must have batch 1 or the reference's batch size ({int(reference.shape[0])}): {exc}"
+        ) from exc
+    empty = weights.sum(dim=(1, 2, 3)) <= _EPS
+    if bool(empty.any()):
+        logger.warning(
+            "ImageChannelMatch reference_mask is empty for reference sample(s) %s; using all pixels for those.",
+            empty.nonzero().flatten().tolist(),
+        )
+        weights = torch.where(empty.view(-1, 1, 1, 1), torch.ones_like(weights), weights)
+    return weights
 
 
 class ImageChannelMatch:
@@ -373,10 +423,19 @@ class ImageChannelMatch:
             },
             "optional": {
                 "mask": ("MASK", {"tooltip": "Optional mask to limit the matched result to masked areas."}),
+                "reference_mask": (
+                    "MASK",
+                    {
+                        "tooltip": (
+                            "Optional mask on the reference. When connected, the reference stats come only "
+                            "from masked pixels, each weighted by its mask value. Unconnected uses every pixel."
+                        )
+                    },
+                ),
             },
         }
 
-    def match(self, target, reference, color_space: str, mix: float, mask=None):
+    def match(self, target, reference, color_space: str, mix: float, mask=None, reference_mask=None):
         for name, image in (("target", target), ("reference", reference)):
             if not isinstance(image, torch.Tensor) or image.ndim != 4 or int(image.shape[-1]) not in (3, 4):
                 shape = tuple(image.shape) if isinstance(image, torch.Tensor) else type(image)
@@ -398,8 +457,12 @@ class ImageChannelMatch:
         rgb = original[:, :3].float()
         ref_rgb = reference.movedim(-1, 1)[:, :3].float()
 
+        reference_weights = None
+        if reference_mask is not None:
+            reference_weights = _reference_weights(reference_mask, ref_rgb)
+
         with torch.no_grad():
-            matched = match_channel_stats(rgb, ref_rgb, space)
+            matched = match_channel_stats(rgb, ref_rgb, space, reference_weights)
             matched = torch.nan_to_num(matched, nan=0.0, posinf=1.0, neginf=0.0).clamp(0.0, 1.0)
             out_rgb = rgb + (matched - rgb) * mix
 
