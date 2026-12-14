@@ -66,6 +66,10 @@ if __package__:
         NODE_CLASS_MAPPINGS as MODEL_LIST_NODE_CLASS_MAPPINGS,
         NODE_DISPLAY_NAME_MAPPINGS as MODEL_LIST_DISPLAY_NAME_MAPPINGS,
     )
+    from .src.model_merge_multiple import (  # type: ignore[attr-defined] # noqa: F401
+        NODE_CLASS_MAPPINGS as MODEL_MERGE_NODE_CLASS_MAPPINGS,
+        NODE_DISPLAY_NAME_MAPPINGS as MODEL_MERGE_DISPLAY_NAME_MAPPINGS,
+    )
     from .src.float_range import (  # type: ignore[attr-defined] # noqa: F401
         NODE_CLASS_MAPPINGS as FLOAT_RANGE_NODE_CLASS_MAPPINGS,
         NODE_DISPLAY_NAME_MAPPINGS as FLOAT_RANGE_DISPLAY_NAME_MAPPINGS,
@@ -107,6 +111,7 @@ else:  # pragma: no cover - direct execution fallback
     rotorquant_module = _load_module_from_path("rotorquant_attention", _ROOT_DIR / "src" / "rotorquant_attention.py")
     turboquant_module = _load_module_from_path("turboquant_attention", _ROOT_DIR / "src" / "turboquant_attention.py")
     model_list_module = _load_module_from_path("model_list", _ROOT_DIR / "src" / "model_list.py")
+    merge_module = _load_module_from_path("model_merge_multiple", _ROOT_DIR / "src" / "model_merge_multiple.py")
     float_range_module = _load_module_from_path("float_range", _ROOT_DIR / "src" / "float_range.py")
     random_float_module = _load_module_from_path("random_float", _ROOT_DIR / "src" / "random_float.py")
     image_compare_module = _load_module_from_path("image_compare", _ROOT_DIR / "src" / "image_compare.py")
@@ -139,6 +144,8 @@ else:  # pragma: no cover - direct execution fallback
     TURBOQUANT_DISPLAY_NAME_MAPPINGS = getattr(turboquant_module, "NODE_DISPLAY_NAME_MAPPINGS")
     MODEL_LIST_NODE_CLASS_MAPPINGS = getattr(model_list_module, "NODE_CLASS_MAPPINGS")
     MODEL_LIST_DISPLAY_NAME_MAPPINGS = getattr(model_list_module, "NODE_DISPLAY_NAME_MAPPINGS")
+    MODEL_MERGE_NODE_CLASS_MAPPINGS = getattr(merge_module, "NODE_CLASS_MAPPINGS")
+    MODEL_MERGE_DISPLAY_NAME_MAPPINGS = getattr(merge_module, "NODE_DISPLAY_NAME_MAPPINGS")
     FLOAT_RANGE_NODE_CLASS_MAPPINGS = getattr(float_range_module, "NODE_CLASS_MAPPINGS")
     FLOAT_RANGE_DISPLAY_NAME_MAPPINGS = getattr(float_range_module, "NODE_DISPLAY_NAME_MAPPINGS")
     RANDOM_FLOAT_NODE_CLASS_MAPPINGS = getattr(random_float_module, "NODE_CLASS_MAPPINGS")
@@ -162,6 +169,7 @@ NODE_CLASS_MAPPINGS: Dict[str, Any] = {
     **ROTORQUANT_NODE_CLASS_MAPPINGS,
     **TURBOQUANT_NODE_CLASS_MAPPINGS,
     **MODEL_LIST_NODE_CLASS_MAPPINGS,
+    **MODEL_MERGE_NODE_CLASS_MAPPINGS,
     **FLOAT_RANGE_NODE_CLASS_MAPPINGS,
     **RANDOM_FLOAT_NODE_CLASS_MAPPINGS,
     **IMAGE_COMPARE_NODE_CLASS_MAPPINGS,
@@ -181,6 +189,7 @@ NODE_DISPLAY_NAME_MAPPINGS: Dict[str, str] = {
     **ROTORQUANT_DISPLAY_NAME_MAPPINGS,
     **TURBOQUANT_DISPLAY_NAME_MAPPINGS,
     **MODEL_LIST_DISPLAY_NAME_MAPPINGS,
+    **MODEL_MERGE_DISPLAY_NAME_MAPPINGS,
     **FLOAT_RANGE_DISPLAY_NAME_MAPPINGS,
     **RANDOM_FLOAT_DISPLAY_NAME_MAPPINGS,
     **IMAGE_COMPARE_DISPLAY_NAME_MAPPINGS,
