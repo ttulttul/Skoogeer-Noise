@@ -122,3 +122,51 @@ def test_color_and_solid_padding():
     assert torch.equal(out[0, 12, 10], torch.tensor([1, 0, 0], dtype=out.dtype))
     assert out[..., 1].max() == 1
     assert not out[..., 2].any()
+
+
+def test_table_alignment_and_header_rule():
+    def cell(marker):
+        table = f"| Model | Weight |\n| --- | {marker} |\n| A | 1 |"
+        pixels = render(markdown=table)[0, 17:117, 15:205, 0]
+        rule = torch.where((pixels > 0).all(dim=1))[0]
+        assert len(rule) == 1
+        body = pixels[rule.item() + 1 :]
+        assert body[:, :20].any()
+        return torch.where(body[:, 100:] > 0)[1].float().mean().item()
+
+    assert cell(":---") < cell(":---:") < cell("---:")
+
+
+def test_table_wraps_rows_and_preserves_following_text():
+    table = "| Model | W |\n| --- | ---: |\n| {} | 1 |\n| B | 2 |"
+    image = torch.zeros(1, 400, 240, 3)
+
+    def bottom(markdown):
+        pixels = render(image, markdown=markdown, height=370)[0, :, 170:205, 0]
+        return torch.where(pixels > 0)[0].max().item()
+
+    short = table.format("A")
+    long = table.format("a_long_model_filename.safetensors")
+    assert bottom(long) > bottom(short)
+    with_text = render(image, markdown=long + "\n\nAfter", height=370)
+    assert with_text[0, bottom(long) + 10 :, :100].any()
+
+
+def test_table_escaped_pipe_and_formatting():
+    table = r"""| Model | Weight |
+| --- | ---: |
+| **a\|b** | 0.5 |
+| | 0.5 |
+"""
+    (block,) = text_overlay._blocks(table)
+    assert block.align == ["", "right"]
+    assert block.rows[1][0] == [("a|b", True, False, False)]
+    assert block.rows[2][0] == []
+
+
+def test_table_negative_position_and_padding():
+    options = {"markdown": "| A | B |\n| --- | ---: |\n| name | 1 |", "drop_shadow": False}
+    full = render(x=0, y=0, **options)
+    cropped = render(x=-23, y=-10, **options)
+    assert torch.equal(full[:, 10:, 23:], cropped[:, :-10, :-23])
+    assert not full[:, :, 195:].any()

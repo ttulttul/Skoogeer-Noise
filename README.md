@@ -1210,6 +1210,14 @@ Chain nodes to place several text boxes on one image.
   `drop_shadow` for a soft black shadow. The default `background` is `transparent`.
   Choose `solid` to fill the entire box, including padding, with `background_color`.
 
+To label a blend, connect the `markdown` output of **Model Merge Multiple** to
+the `markdown` input of **Text Overlay (Markdown)**. Markdown tables use bold
+headers and a divider. Use `:---`, `:---:` or `---:` in the separator row for left,
+center or right alignment. Long cells wrap, and each row starts below the tallest
+cell in the previous row. Increase the box height if the last row is clipped.
+
+![Model filenames and right-aligned weights rendered by Text Overlay](docs/examples/text-overlay-table.png)
+
 #### Image Channel Match
 
 The `IMAGE` counterpart of [Latent Channel Match](#latent-channel-match): transfers the **per-channel mean and standard deviation** from a **reference** image onto a **target** image, in a colour space you choose. This is a classic statistical colour transfer (as in Reinhard et al.), and the space decides what "channel" means.

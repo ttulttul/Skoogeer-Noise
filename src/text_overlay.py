@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 import numpy as np
@@ -25,16 +26,34 @@ def _color(value, name):
     raise ValueError(f"Use an RGB color such as #ffcc00 for {name}.")
 
 
+@dataclass
+class _Table:
+    rows: list = field(default_factory=list)
+    align: list = field(default_factory=list)
+
+
 def _blocks(markdown):
-    """Yield heading level and styled spans. Never load link or image targets."""
+    """Yield tables or pairs of heading level and styled spans. Never load link or image targets."""
     from markdown_it import MarkdownIt
 
     level = 0
     lists = []
     prefix = ""
-    for token in MarkdownIt("commonmark", {"html": False}).parse(markdown):
+    table = None
+    parser = MarkdownIt("commonmark", {"html": False}).enable("table")
+    for token in parser.parse(markdown):
         kind = token.type
-        if kind == "heading_open":
+        if kind == "table_open":
+            table = _Table()
+        elif kind == "table_close":
+            yield table
+            table = None
+        elif kind == "tr_open":
+            table.rows.append([])
+        elif kind == "th_open":
+            style = token.attrGet("style") or ""
+            table.align.append(style.split(":")[-1])
+        elif kind == "heading_open":
             level = int(token.tag[1])
         elif kind == "heading_close":
             level = 0
@@ -63,11 +82,14 @@ def _blocks(markdown):
                     italic += child.nesting
                 elif child.type in ("hardbreak", "softbreak"):
                     spans.append(("\n", False, False, False))
-                elif child.type in ("text", "code_inline", "image"):
+                elif child.content and child.type in ("text", "code_inline", "image"):
                     spans.append(
                         (child.content, bool(bold), bool(italic), child.type == "code_inline")
                     )
-            yield level, spans
+            if table is None:
+                yield level, spans
+            else:
+                table.rows[-1].append(spans)
 
 
 def _text_mask(markdown, font, font_size, width, size, offset):
@@ -91,66 +113,128 @@ def _text_mask(markdown, font, font_size, width, size, offset):
         return fonts.load_font(mono if code else font, px)
 
     y = -offset[1]
-    for level, spans in _blocks(markdown):
-        px = round(font_size * (1, 2, 1.65, 1.4, 1.25, 1.1, 1)[level])
-        ascent, descent = face(px, False).getmetrics()
-        advance = max(ascent + descent, round(px * 1.25))
-        x = 0
-        for text, bold, italic, code in spans:
-            ft = face(px, code)
-            stroke = max(1, px // 32) if bold or level else 0
-            if font == fonts.BUILTIN_FONT and text.lstrip() == "• ":
-                text = text.replace("•", "-")
-            for word in re.findall(r"\n|[^\S\n]+|\S+", text.expandtabs(4)):
-                if y >= size[1]:
-                    return mask
-                if word == "\n":
-                    x = 0
-                    y += advance
-                    continue
-                if word.isspace():
-                    x += ft.getlength(word)
-                    continue
-                # Avoid measuring an unbounded string just to wrap it.
-                length = ft.getlength(word) if len(word) <= 4096 else width + 1
-                if x and x + length > width:
-                    x = 0
-                    y += advance
-                # Split overlong words only when they cannot fit on an empty line.
-                for piece in [word] if length <= width else word:
-                    length = ft.getlength(piece)
-                    if x and x + length > width:
-                        x = 0
-                        y += advance
-                    if y >= size[1]:
-                        return mask
-                    left = round(x) - offset[0]
-                    if italic:
-                        # Shear the glyphs even when the selected face has no italic variant.
-                        slant = round(px * 0.2)
-                        tile = Image.new("L", (round(length) + slant + 2 * stroke, advance))
-                        ImageDraw.Draw(tile).text(
-                            (stroke, ascent), piece, 255, font=ft, anchor="ls", stroke_width=stroke
-                        )
-                        tile = tile.transform(
-                            tile.size,
-                            Image.Transform.AFFINE,
-                            (1, 0.2, -slant, 0, 1, 0),
-                            Image.Resampling.BICUBIC,
-                        )
-                        draw.bitmap((left, y), tile, fill=255)
-                    else:
-                        draw.text(
-                            (left, y + ascent),
-                            piece,
-                            255,
-                            font=ft,
-                            anchor="ls",
-                            stroke_width=stroke,
-                        )
-                    x += length
-        y += advance + round(font_size * 0.3)
+    for block in _blocks(markdown):
+        if y >= size[1]:
+            break
+        if isinstance(block, _Table):
+            y = _draw_table(draw, block, face, font_size, width, -offset[0], y, size[1])
+        else:
+            level, spans = block
+            px = round(font_size * (1, 2, 1.65, 1.4, 1.25, 1.1, 1)[level])
+            if font == fonts.BUILTIN_FONT and spans and spans[0][0].lstrip() == "• ":
+                spans[0] = (spans[0][0].replace("•", "-"), False, False, False)
+            y = _draw_block(draw, spans, face, px, width, -offset[0], y, size[1], bool(level))
+        y += round(font_size * 0.3)
     return mask
+
+
+def _lines(spans, face, px, width, header):
+    """Wrap styled runs, keeping the line length for cell alignment."""
+    line = []
+    x = 0
+    for text, bold, italic, code in spans:
+        ft = face(px, code)
+        stroke = max(1, px // 32) if bold or header else 0
+        for word in re.findall(r"\n|[^\S\n]+|\S+", text.expandtabs(4)):
+            if word == "\n":
+                yield line, x
+                line, x = [], 0
+                continue
+            if word.isspace():
+                x += ft.getlength(word)
+                continue
+            length = ft.getlength(word) if len(word) <= 4096 else width + 1
+            if x and x + length > width:
+                yield line, x
+                line, x = [], 0
+            for piece in [word] if length <= width else word:
+                length = ft.getlength(piece)
+                if x and x + length > width:
+                    yield line, x
+                    line, x = [], 0
+                line.append((x, piece, length, ft, stroke, italic))
+                x += length
+    yield line, x
+
+
+def _draw_block(draw, spans, face, px, width, origin, y, bottom, header, align="left"):
+    ascent, descent = face(px, False).getmetrics()
+    advance = max(ascent + descent, round(px * 1.25))
+    for line, used in _lines(spans, face, px, width, header):
+        if y >= bottom:
+            break
+        spare = max(0, width - used)
+        shift = spare if align == "right" else spare / 2 if align == "center" else 0
+        for x, piece, length, ft, stroke, italic in line:
+            left = origin + round(shift + x)
+            if italic:
+                # Shear the glyphs even when the selected face has no italic variant.
+                slant = round(px * 0.2)
+                tile = Image.new("L", (round(length) + slant + 2 * stroke, advance))
+                ImageDraw.Draw(tile).text(
+                    (stroke, ascent), piece, 255, font=ft, anchor="ls", stroke_width=stroke
+                )
+                tile = tile.transform(
+                    tile.size,
+                    Image.Transform.AFFINE,
+                    (1, 0.2, -slant, 0, 1, 0),
+                    Image.Resampling.BICUBIC,
+                )
+                draw.bitmap((left, y), tile, fill=255)
+            else:
+                draw.text(
+                    (left, y + ascent),
+                    piece,
+                    255,
+                    font=ft,
+                    anchor="ls",
+                    stroke_width=stroke,
+                )
+        y += advance
+    return y
+
+
+def _column_widths(table, face, px, available):
+    # Fit short columns first, then share remaining space between long columns.
+    widths = [1] * len(table.align)
+    for row in table.rows:
+        for i, spans in enumerate(row):
+            if widths[i] >= available:
+                continue
+            natural = sum(face(px, code).getlength(text[:4096]) for text, _, _, code in spans)
+            widths[i] = max(widths[i], round(natural) + 2 * max(1, px // 32))
+    count = len(widths)
+    for i in sorted(range(count), key=widths.__getitem__):
+        widths[i] = min(widths[i], available // count)
+        available -= widths[i]
+        count -= 1
+    # Stretch the first column to keep the last column flush with the right edge.
+    widths[0] += available
+    return widths
+
+
+def _draw_table(draw, table, face, px, width, origin, y, bottom):
+    count = len(table.align)
+    gap = min(px, width // (2 * count))
+    widths = _column_widths(table, face, px, width - gap * (count - 1))
+    spacing = max(1, round(px * 0.25))
+    for index, row in enumerate(table.rows):
+        if y >= bottom:
+            break
+        x = origin
+        end = y
+        for spans, cell_width, align in zip(row, widths, table.align):
+            if cell_width:
+                cell_end = _draw_block(
+                    draw, spans, face, px, cell_width, x, y, bottom, index == 0, align
+                )
+                end = max(end, cell_end)
+            x += cell_width + gap
+        y = end + spacing
+        if index == 0:
+            draw.line((origin, y, origin + width - 1, y), fill=190, width=max(1, px // 18))
+            y += spacing
+    return y
 
 
 class TextOverlay:
