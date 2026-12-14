@@ -170,3 +170,25 @@ def test_table_negative_position_and_padding():
     cropped = render(x=-23, y=-10, **options)
     assert torch.equal(full[:, 10:, 23:], cropped[:, :-10, :-23])
     assert not full[:, :, 195:].any()
+
+
+def test_remote_font_sync_preserves_face_and_warm_worker(monkeypatch, tmp_path):
+    fonts = text_overlay.fonts
+    name = "Helvetica Neue Regular"
+    source = tmp_path / "HelveticaNeue.ttc"
+    source.touch()
+    monkeypatch.setattr(fonts, "_system_fonts", lambda: {name: (str(source), 4)})
+    files = TextOverlay.MODAL_SYNC_FILES({"font": name})
+    assert list(files.values()) == [source]
+    assert not TextOverlay.MODAL_SYNC_FILES({"font": str(source)})
+    assert not TextOverlay.MODAL_SYNC_FILES({"font": ["1", 0]})
+    assert not TextOverlay.MODAL_SYNC_FILES({"font": fonts.BUILTIN_FONT})
+
+    monkeypatch.setattr(fonts, "_system_fonts", dict)
+    monkeypatch.setattr(fonts, "_remote_font_dir", lambda: tmp_path / fonts._REMOTE_FONTS)
+    assert name not in fonts.font_choices()
+    link = tmp_path / next(iter(files))
+    link.parent.mkdir(parents=True)
+    link.symlink_to(source)
+    assert fonts.available_fonts()[name] == (str(link), 4)
+    assert name in fonts.font_choices()

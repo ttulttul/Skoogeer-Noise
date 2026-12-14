@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Text Overlay and Image Compare now share selected fonts with compatible ComfyUI-Modal workers.
 - Added `Text Overlay (Markdown)` for placing styled text in a padded image box with optional shadow and background. Markdown tables support column alignment and wrapped cells.
 - `Next Seeds` now checks `count` at run time and raises a clear error when it is outside `1..4096`. ComfyUI only enforces widget ranges for typed-in values, so a linked count, for example from a `Primitive Int` set to `randomize`, could arrive as a huge negative number (a confusing `count_per_output must be positive` error) or a huge positive one (an effectively endless run).
 - Added a second output to `Model Merge Multiple` with model names and normalized weights in a Markdown table.

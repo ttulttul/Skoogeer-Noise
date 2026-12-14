@@ -13,6 +13,7 @@ import os
 import pathlib
 import sys
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from urllib.parse import quote, unquote
 
 import numpy as np
 import torch
@@ -140,10 +141,49 @@ def discover_fonts(directories: Optional[Sequence[pathlib.Path]] = None) -> Dict
 
 
 @functools.lru_cache(maxsize=1)
-def available_fonts() -> Dict[str, Tuple[str, int]]:
+def _system_fonts() -> Dict[str, Tuple[str, int]]:
     """Discover system fonts once per process."""
     fonts = discover_fonts()
     logger.info("Image Compare found %d system font faces.", len(fonts))
+    return fonts
+
+
+_REMOTE_FONTS = "models/skoogeer_fonts"
+
+
+def modal_font_files(inputs: Dict[str, object]) -> Dict[str, pathlib.Path]:
+    """Resolve a literal dropdown selection using only the local font catalog."""
+    name = inputs.get("font")
+    if not isinstance(name, str) or name == BUILTIN_FONT:
+        return {}
+    entry = _system_fonts().get(name)
+    if entry is None:
+        return {}
+    path, index = entry
+    source = pathlib.Path(path)
+    # Keep the exact dropdown label and collection index, even for duplicate faces.
+    filename = f"{index}-{quote(name, safe='')}{source.suffix.lower()}"
+    return {f"{_REMOTE_FONTS}/{filename}": source}
+
+
+def _remote_font_dir() -> Optional[pathlib.Path]:
+    """Find the synchronized directory relative to the worker's ComfyUI source."""
+    module_file = getattr(sys.modules.get("folder_paths"), "__file__", None)
+    return pathlib.Path(module_file).parent / _REMOTE_FONTS if module_file else None
+
+
+def available_fonts() -> Dict[str, Tuple[str, int]]:
+    """Keep system discovery cached but pick up new links on warm workers."""
+    system = _system_fonts()
+    directory = _remote_font_dir()
+    if directory is None or not directory.is_dir():
+        return system
+    fonts = system.copy()
+    for path in directory.iterdir():
+        index, _, label = path.stem.partition("-")
+        if (label and index.isdecimal() and len(index) <= 2
+                and path.suffix.lower() in _FONT_EXTENSIONS and path.is_file()):
+            fonts[unquote(label)] = (str(path), int(index))
     return fonts
 
 
@@ -406,6 +446,8 @@ else:
 
     class ImageCompareSideBySide(io.ComfyNode):
         """Lay two images out side by side (or stacked) with a text label under each."""
+
+        MODAL_SYNC_FILES = staticmethod(modal_font_files)
 
         @classmethod
         def define_schema(cls) -> io.Schema:

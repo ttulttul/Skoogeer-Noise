@@ -238,6 +238,7 @@ def _draw_table(draw, table, face, px, width, origin, y, bottom):
 
 
 class TextOverlay:
+    MODAL_SYNC_FILES = staticmethod(fonts.modal_font_files)
     CATEGORY = "image"
     RETURN_TYPES = ("IMAGE",)
     FUNCTION = "overlay"

@@ -1210,6 +1210,12 @@ Chain nodes to place several text boxes on one image.
   `drop_shadow` for a soft black shadow. The default `background` is `transparent`.
   Choose `solid` to fill the entire box, including padding, with `background_color`.
 
+With a version of ComfyUI-Modal that supports `MODAL_SYNC_FILES`, Text Overlay and
+Image Compare automatically send the font selected in their dropdown to the remote
+environment. Font collections travel as a single file with the selected face index.
+Only use fonts you may copy to that environment. For a font name computed during
+execution, install the font on the worker in advance. `Pillow default` needs no upload.
+
 To label a blend, connect the `markdown` output of **Model Merge Multiple** to
 the `markdown` input of **Text Overlay (Markdown)**. Markdown tables use bold
 headers and a divider. Use `:---`, `:---:` or `---:` in the separator row for left,
