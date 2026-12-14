@@ -1844,6 +1844,10 @@ Connect the `unet_name` output to **Load Diffusion Model → unet_name**.
 ComfyUI runs the loader once per name, in socket order, including repeated names.
 
 The node uses ComfyUI’s native `Autogrow` inputs and only passes filenames.
+When you reopen a workflow, the connected Primitives restore their model
+dropdowns. Removing a Primitive shifts the remaining selections up in order.
+Check the last unconnected dropdown in older workflows and set it to `(skip)`
+if you don't want an additional model.
 For already loaded models, use [Models List](#models-list).
 
 #### Model Merge Multiple
