@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.66 - 2026-12-14
+- Added `Diffusion Model Names` (`model/batch`). Connect 1–50 `unet_name` primitives to run `Load Diffusion Model` once per name in socket order.
+
 ## 1.2.65 - 2026-12-03
 - `Image Channel Match` has a new optional `reference_mask` input. When it is connected, the reference statistics come only from masked reference pixels, each weighted by its mask value, so a face can be matched to the skin in the reference rather than to the whole frame. Unconnected, every reference pixel counts, as before.
 - The mask is resized to the reference and may have batch 1 or the reference's batch size. A reference sample whose mask is entirely zero falls back to all of its pixels and logs a warning. In `oklch` and `cielch` the mask also weights the hue rotation.

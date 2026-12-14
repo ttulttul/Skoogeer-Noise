@@ -195,6 +195,7 @@ Flux.2 VAEs patchify 2x2 at the final downscale step, producing 128-channel late
 | [KSampler (LoRA Sigma Inverse)](#ksampler-lora-sigma-inverse) | `sampling` | `LATENT` |
 | [Unpatchify Flux.2 Latent](#unpatchify-flux2-latent) | `Latent/Flux` | `LATENT` |
 | [Patchify Flux.2 Latent](#patchify-flux2-latent) | `Latent/Flux` | `LATENT` |
+| [Diffusion Model Names](#diffusion-model-names) | `model/batch` | `unet_name` list |
 | [Models List](#models-list) | `model/batch` | `MODEL` list |
 | [Float Range](#float-range) | `utils/list` | `FLOAT` list, `INT` |
 | [Random Float](#random-float) | `utils/random` | `FLOAT` list |
@@ -1831,6 +1832,18 @@ Re-patchifies an unpatchified Flux.2 latent back to the standard 2x2 patch forma
 ---
 
 ### Model Patches
+
+#### Diffusion Model Names
+
+Double-click the `unet_name_1` socket and select a model in the Primitive’s model
+dropdown. You can also choose a model directly on the list node. Connecting a
+Primitive to the last socket reveals another, up to 50. Leave unused slots on
+`(skip)` so they won’t add a model to the list.
+Connect the `unet_name` output to **Load Diffusion Model → unet_name**.
+ComfyUI runs the loader once per name, in socket order, including repeated names.
+
+The node uses ComfyUI’s native `Autogrow` inputs and only passes filenames.
+For already loaded models, use [Models List](#models-list).
 
 #### Models List
 
