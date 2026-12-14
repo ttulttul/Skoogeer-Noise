@@ -52,3 +52,57 @@ NODE_CLASS_MAPPINGS = {
 NODE_DISPLAY_NAME_MAPPINGS = {
     "ModelsList": "Models List",
 }
+
+
+_UNET_INPUTS = [f"unet_name_{index}" for index in range(1, _MAX_MODELS + 1)]
+
+
+def _ordered_names(names: dict[str, str]) -> list[str]:
+    return [names[key] for key in _UNET_INPUTS if key in names]
+
+
+try:
+    import folder_paths
+    from comfy_api.latest import io
+except ImportError:  # Standalone tests can still use ModelsList without ComfyUI.
+    pass
+else:
+    class _DiffusionModelCombo(str):
+        # ComfyUI compares linked types with !=. UNETLoader still declares its
+        # combo as a filename list, while V3 nodes declare the string "COMBO".
+        def __ne__(self, other):
+            if isinstance(other, list):
+                return other != folder_paths.get_filename_list("diffusion_models")
+            return super().__ne__(other)
+
+    class _DiffusionModelOutput(io.Combo.Output):
+        io_type = _DiffusionModelCombo("COMBO")
+
+    class DiffusionModelNames(io.ComfyNode):
+        @classmethod
+        def define_schema(cls) -> io.Schema:
+            options = folder_paths.get_filename_list("diffusion_models")
+            return io.Schema(
+                node_id="SkoogeerDiffusionModelNames",
+                display_name="Diffusion Model Names",
+                category="model/batch",
+                description="Connect the list to Load Diffusion Model to load each model in order.",
+                inputs=[
+                    io.Autogrow.Input(
+                        "names",
+                        template=io.Autogrow.TemplateNames(
+                            input=io.Combo.Input("unet_name", options=options),
+                            names=_UNET_INPUTS,
+                            min=1,
+                        ),
+                    ),
+                ],
+                outputs=[_DiffusionModelOutput("unet_name", options=options, is_output_list=True)],
+            )
+
+        @classmethod
+        def execute(cls, names: io.Autogrow.Type) -> io.NodeOutput:
+            return io.NodeOutput(_ordered_names(names))
+
+    NODE_CLASS_MAPPINGS["SkoogeerDiffusionModelNames"] = DiffusionModelNames
+    NODE_DISPLAY_NAME_MAPPINGS["SkoogeerDiffusionModelNames"] = "Diffusion Model Names"
