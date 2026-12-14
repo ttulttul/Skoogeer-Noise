@@ -42,9 +42,10 @@ This pack was extracted from `ComfyUI-FlowMatching-Upscaler` and also includes t
 ## Installation
 
 1. Clone into `ComfyUI/custom_nodes/Skoogeer-Noise`
-2. Restart ComfyUI
+2. In the node directory, run `python -m pip install -r requirements.txt` with ComfyUI’s Python.
+3. Restart ComfyUI
 
-Dependencies: `torch`, `numpy>=1.26`, `einops`, and `pyyaml>=6.0.3` (ComfyUI typically already includes torch/numpy/pyyaml).
+Dependencies: `torch`, `numpy>=1.26`, `einops`, `pillow>=10.1`, `markdown-it-py>=3.0`, and `pyyaml>=6.0.3` (ComfyUI typically already includes torch/numpy/pyyaml).
 
 ## Quick Start
 
@@ -166,6 +167,7 @@ Flux.2 VAEs patchify 2x2 at the final downscale step, producing 128-channel late
 | [LatentToBatch](#latenttobatch) | `latent/batch` | `LATENT` |
 | [Latent Channel Stats Preview](#latent-channel-stats-preview) | `latent/debug` | `IMAGE` |
 | [Image Compare (Side by Side)](#image-compare-side-by-side) | `image/compare` | `IMAGE` |
+| [Text Overlay (Markdown)](#text-overlay-markdown) | `image` | `IMAGE` |
 | [Image Channel Match](#image-channel-match) | `image/color` | `IMAGE` |
 | [Latent Channel Linear Transform](#latent-channel-linear-transform) | `latent/channel` | `LATENT` |
 | [Latent Channel Nonlinear Transform](#latent-channel-nonlinear-transform) | `latent/channel` | `LATENT` |
@@ -1186,6 +1188,27 @@ Transfers the **per-channel mean and standard deviation** from a **reference** l
 - This is useful for latent-space “palette transfer” or for normalizing one latent toward another latent’s overall channel distribution before downstream blending or decoding.
 
 ---
+
+#### Text Overlay (Markdown)
+
+Connect an `IMAGE` to **Text Overlay (Markdown)** and send the output to **Preview Image**
+or **Save Image**. The node draws the same text on each RGB or RGBA image in the batch.
+Chain nodes to place several text boxes on one image.
+
+![Two overlays with a shadowed heading and a solid location label](docs/examples/text-overlay.png)
+
+- Enter `markdown` directly or connect a string. Headings, bold, italics, lists, code,
+  paragraphs and line breaks are supported. Links display their labels and images display
+  their alt text. The node never fetches external content.
+- Choose a server `font` and set `font_size` in pixels (default 32). Headings scale from
+  that size. The font list uses the same discovery settings as Image Compare, including
+  `SKOOGEER_FONT_DIRS`. Use a font that covers the characters in your text.
+- Set `x` and `y` for the upper-left corner relative to the image. Negative values place
+  part of the box offscreen. Set `width`, `height` and `padding` in pixels. Padding is
+  inside the box on all sides. Text wraps and clips to the available space.
+- Set `text_color` to an RGB hex value such as `#ffffff` or a named color. Enable
+  `drop_shadow` for a soft black shadow. The default `background` is `transparent`.
+  Choose `solid` to fill the entire box, including padding, with `background_color`.
 
 #### Image Channel Match
 
