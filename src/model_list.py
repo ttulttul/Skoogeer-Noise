@@ -54,11 +54,12 @@ NODE_DISPLAY_NAME_MAPPINGS = {
 }
 
 
+_SKIP_MODEL = "(skip)"
 _UNET_INPUTS = [f"unet_name_{index}" for index in range(1, _MAX_MODELS + 1)]
 
 
 def _ordered_names(names: dict[str, str]) -> list[str]:
-    return [names[key] for key in _UNET_INPUTS if key in names]
+    return [names[key] for key in _UNET_INPUTS if key in names and names[key] != _SKIP_MODEL]
 
 
 try:
@@ -82,27 +83,33 @@ else:
         @classmethod
         def define_schema(cls) -> io.Schema:
             options = folder_paths.get_filename_list("diffusion_models")
+            template = io.Autogrow.TemplateNames(
+                input=io.Combo.Input(
+                    "unet_name", options=[_SKIP_MODEL, *options], default=_SKIP_MODEL
+                ),
+                names=_UNET_INPUTS,
+                # ComfyUI adds one spare socket. Start with only that socket so
+                # restoring the first link does not create a duplicate second widget.
+                min=0,
+            )
+            # Autogrow forces sockets only. Primitive needs a backing combo widget
+            # both to discover the choices and to send its value in the prompt.
+            template.input.force_input = False
             return io.Schema(
                 node_id="SkoogeerDiffusionModelNames",
                 display_name="Diffusion Model Names",
                 category="model/batch",
                 description="Connect the list to Load Diffusion Model to load each model in order.",
-                inputs=[
-                    io.Autogrow.Input(
-                        "names",
-                        template=io.Autogrow.TemplateNames(
-                            input=io.Combo.Input("unet_name", options=options),
-                            names=_UNET_INPUTS,
-                            min=1,
-                        ),
-                    ),
-                ],
+                inputs=[io.Autogrow.Input("names", template=template)],
                 outputs=[_DiffusionModelOutput("unet_name", options=options, is_output_list=True)],
             )
 
         @classmethod
         def execute(cls, names: io.Autogrow.Type) -> io.NodeOutput:
-            return io.NodeOutput(_ordered_names(names))
+            selected = _ordered_names(names)
+            if not selected:
+                raise ValueError("Select at least one diffusion model.")
+            return io.NodeOutput(selected)
 
     NODE_CLASS_MAPPINGS["SkoogeerDiffusionModelNames"] = DiffusionModelNames
     NODE_DISPLAY_NAME_MAPPINGS["SkoogeerDiffusionModelNames"] = "Diffusion Model Names"

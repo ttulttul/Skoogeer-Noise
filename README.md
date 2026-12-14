@@ -1835,8 +1835,10 @@ Re-patchifies an unpatchified Flux.2 latent back to the standard 2x2 patch forma
 
 #### Diffusion Model Names
 
-Connect a Primitive to `unet_name_1` and choose a model from the same list used by
-**Load Diffusion Model**. Each connection reveals another socket, up to 50.
+Double-click the `unet_name_1` socket and select a model in the Primitive’s model
+dropdown. You can also choose a model directly on the list node. Connecting a
+Primitive to the last socket reveals another, up to 50. Leave unused slots on
+`(skip)` so they won’t add a model to the list.
 Connect the `unet_name` output to **Load Diffusion Model → unet_name**.
 ComfyUI runs the loader once per name, in socket order, including repeated names.
 

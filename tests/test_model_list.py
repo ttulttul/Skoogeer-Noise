@@ -89,12 +89,22 @@ def test_diffusion_model_names_comfy_schema_and_loader_link(monkeypatch):
     monkeypatch.setattr(folder_paths, "get_filename_list", {"diffusion_models": options}.__getitem__)
     node = NODE_CLASS_MAPPINGS["SkoogeerDiffusionModelNames"]
     template = node.INPUT_TYPES()["required"]["names"][1]["template"]
-    assert template["min"] == 1
+    assert template["min"] == 0
     assert template["names"][0] == "unet_name_1"
     assert template["names"][-1] == "unet_name_50"
     combo, config = template["input"]["required"]["unet_name"]
     assert combo == "COMBO"
-    assert config["options"] == options
+    assert config["forceInput"] is False
+    assert config["default"] == "(skip)"
+    assert config["options"] == ["(skip)", *options]
+    assert node.execute({
+        "unet_name_1": options[0],
+        "unet_name_2": "(skip)",
+        "unet_name_3": options[1],
+        "unet_name_4": "(skip)",
+    }).result == (options,)
+    with pytest.raises(ValueError, match="at least one"):
+        node.execute({"unet_name_1": "(skip)"})
     assert node.OUTPUT_IS_LIST == [True]
     assert node.RETURN_NAMES == ["unet_name"]
     output = node.RETURN_TYPES[0]
