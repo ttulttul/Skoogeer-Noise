@@ -37,20 +37,25 @@ def test_initial_inputs_and_dynamic_lookup():
 
 def test_two_models_match_simple_merge_and_leave_inputs_unchanged():
     a, b = Model(4), Model(8)
-    (result,) = ModelMergeMultiple().merge(a, 3, b, 1)
+    result, table = ModelMergeMultiple().merge(a, 3, b, 1)
+    assert table.splitlines()[-2:] == ["| Unknown | 0.75 |", "| Unknown | 0.25 |"]
     assert result.value == 5
     assert (a.value, b.value) == (4, 8)
 
 
 def test_sparse_inputs_normalize_only_connected_weights():
-    (result,) = ModelMergeMultiple().merge(
+    result, table = ModelMergeMultiple().merge(
         Model(4), 2, Model(8), 1, WEIGHT_3=100, MODEL_4=Model(12), WEIGHT_4=1
     )
+    assert table.count("Unknown") == 3
+    assert table.count("| 0.25 |") == 2
     assert result.value == pytest.approx(7)
 
 
 def test_zero_weights_and_default_optional_weight():
-    (result,) = ModelMergeMultiple().merge(Model(4), 0, Model(8), 0, MODEL_3=Model(12))
+    result, table = ModelMergeMultiple().merge(Model(4), 0, Model(8), 0, MODEL_3=Model(12))
+    assert table.count("| 0 |") == 2
+    assert table.endswith("| Unknown | 1 |")
     assert result.value == 12
 
 
@@ -58,3 +63,35 @@ def test_zero_weights_and_default_optional_weight():
 def test_invalid_weights(weight):
     with pytest.raises(ValueError, match="weight"):
         ModelMergeMultiple().merge(Model(4), 0, Model(8), weight)
+
+
+def test_names_from_patcher_and_graph_in_socket_order():
+    a, b = Model(1), Model(2)
+    a.cached_patcher_init = (object(), (r"C:\models\alpha.safetensors", {}))
+    b.model_name = "beta|test.gguf"
+    prompt = {
+        "9": {"inputs": {"MODEL_1": ["3", 0], "MODEL_4": ["2", 0]}},
+        "2": {"class_type": "LoraLoader", "inputs": {"model": ["3", 0], "clip": ["5", 1]}},
+        "3": {"class_type": "UNETLoader", "inputs": {"unet_name": "folder/gamma.safetensors"}},
+    }
+    _, table = ModelMergeMultiple().merge(
+        a, 2, b, 1, prompt=prompt, unique_id="9", MODEL_10=Model(3), MODEL_4=Model(4)
+    )
+    assert table.splitlines() == [
+        "| Model | Normalized weight |",
+        "| --- | ---: |",
+        "| alpha.safetensors | 0.4 |",
+        r"| beta\|test.gguf | 0.2 |",
+        "| gamma.safetensors | 0.2 |",
+        "| Unknown | 0.2 |",
+    ]
+
+
+def test_graph_fallback_handles_cycles_and_dynamic_loader_names():
+    prompt = {
+        "1": {"inputs": {"MODEL_1": ["2", 0], "MODEL_2": ["3", 0]}},
+        "2": {"inputs": {"model": ["2", 0]}},
+        "3": {"class_type": "UNETLoader", "inputs": {"unet_name": ["4", 0]}},
+    }
+    _, table = ModelMergeMultiple().merge(Model(1), 1, Model(2), 1, prompt=prompt, unique_id="1")
+    assert table.count("| Unknown | 0.5 |") == 2
