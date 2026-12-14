@@ -3,6 +3,9 @@
 ## Unreleased
 - Restored missing Primitive dropdowns when reopening Diffusion Model Names workflows. Removing a Primitive now keeps the remaining model selections in order without duplicating the last one.
 
+## 1.2.67 - 2026-12-14
+- Added `Model Merge Multiple` with relative weights and a new socket for each additional model.
+
 ## 1.2.66 - 2026-12-14
 - Added `Diffusion Model Names` (`model/batch`). Connect 1–50 `unet_name` primitives to run `Load Diffusion Model` once per name in socket order.
 

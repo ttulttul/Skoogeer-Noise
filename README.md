@@ -196,6 +196,7 @@ Flux.2 VAEs patchify 2x2 at the final downscale step, producing 128-channel late
 | [Unpatchify Flux.2 Latent](#unpatchify-flux2-latent) | `Latent/Flux` | `LATENT` |
 | [Patchify Flux.2 Latent](#patchify-flux2-latent) | `Latent/Flux` | `LATENT` |
 | [Diffusion Model Names](#diffusion-model-names) | `model/batch` | `unet_name` list |
+| [Model Merge Multiple](#model-merge-multiple) | `model/merging` | Weighted `MODEL` |
 | [Models List](#models-list) | `model/batch` | `MODEL` list |
 | [Float Range](#float-range) | `utils/list` | `FLOAT` list, `INT` |
 | [Random Float](#random-float) | `utils/random` | `FLOAT` list |
@@ -1848,6 +1849,16 @@ dropdowns. Removing a Primitive shifts the remaining selections up in order.
 Check the last unconnected dropdown in older workflows and set it to `(skip)`
 if you don't want an additional model.
 For already loaded models, use [Models List](#models-list).
+
+#### Model Merge Multiple
+
+Connect two compatible diffusion models. Connecting `MODEL_3` reveals `WEIGHT_3` and
+an empty `MODEL_4` socket. Each additional model reveals another weight and socket.
+
+Weights default to 1 and are relative. For example, weights of 2, 1, and 1 give the
+models 50%, 25%, and 25% of the blend. Zero excludes a model from the blend. At least
+one weight must be positive. Like ComfyUI’s `ModelMergeSimple`, the node clones
+`MODEL_1` and patches only the `diffusion_model.` keys. It returns one `MODEL`.
 
 #### Models List
 
