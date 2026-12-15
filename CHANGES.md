@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added a second output to `Model Merge Multiple` with model names and normalized weights in a Markdown table.
 - Restored missing Primitive dropdowns when reopening Diffusion Model Names workflows. Removing a Primitive now keeps the remaining model selections in order without duplicating the last one.
 
 ## 1.2.67 - 2026-12-14

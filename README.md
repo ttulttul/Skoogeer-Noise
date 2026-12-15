@@ -196,7 +196,7 @@ Flux.2 VAEs patchify 2x2 at the final downscale step, producing 128-channel late
 | [Unpatchify Flux.2 Latent](#unpatchify-flux2-latent) | `Latent/Flux` | `LATENT` |
 | [Patchify Flux.2 Latent](#patchify-flux2-latent) | `Latent/Flux` | `LATENT` |
 | [Diffusion Model Names](#diffusion-model-names) | `model/batch` | `unet_name` list |
-| [Model Merge Multiple](#model-merge-multiple) | `model/merging` | Weighted `MODEL` |
+| [Model Merge Multiple](#model-merge-multiple) | `model/merging` | Weighted `MODEL`, Markdown `STRING` |
 | [Models List](#models-list) | `model/batch` | `MODEL` list |
 | [Float Range](#float-range) | `utils/list` | `FLOAT` list, `INT` |
 | [Random Float](#random-float) | `utils/random` | `FLOAT` list |
@@ -1858,7 +1858,19 @@ an empty `MODEL_4` socket. Each additional model reveals another weight and sock
 Weights default to 1 and are relative. For example, weights of 2, 1, and 1 give the
 models 50%, 25%, and 25% of the blend. Zero excludes a model from the blend. At least
 one weight must be positive. Like ComfyUI’s `ModelMergeSimple`, the node clones
-`MODEL_1` and patches only the `diffusion_model.` keys. It returns one `MODEL`.
+`MODEL_1` and patches only the `diffusion_model.` keys. The first output is the merged `MODEL`.
+
+The second output, `markdown` (`STRING`), lists connected models in socket order,
+including zero-weight inputs. Each normalized weight is the input weight divided by
+the total. For example, weights of 3 and 1 produce the following table.
+
+| Model | Normalized weight |
+| --- | ---: |
+| base.safetensors | 0.75 |
+| detail.safetensors | 0.25 |
+
+Names come from the model’s loader path or name, then from an upstream `UNETLoader`
+when the connection can be traced. Missing names appear as `Unknown`.
 
 #### Models List
 

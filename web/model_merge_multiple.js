@@ -60,8 +60,12 @@ app.registerExtension({
             const models = this.inputs.filter(input => input.type === "MODEL");
             arrange.call(this, models.length * LiteGraph.NODE_SLOT_HEIGHT);
             let y = 4;
-            for (const input of models) {
+            for (const [index, input] of models.entries()) {
                 input.pos = [LiteGraph.NODE_SLOT_HEIGHT / 2, y + LiteGraph.NODE_SLOT_HEIGHT / 2];
+                // Keep the output labels clear of the interleaved weight controls.
+                if (this.outputs[index]) {
+                    this.outputs[index].pos = [this.size[0] - LiteGraph.NODE_SLOT_HEIGHT / 2, input.pos[1]];
+                }
                 y += LiteGraph.NODE_SLOT_HEIGHT;
                 const widget = this.widgets.find(w => w.name === input.name.replace("MODEL_", "WEIGHT_"));
                 if (widget) {
