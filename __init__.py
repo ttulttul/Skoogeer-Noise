@@ -90,6 +90,10 @@ if __package__:
         NODE_CLASS_MAPPINGS as IMAGE_CHANNEL_MATCH_NODE_CLASS_MAPPINGS,
         NODE_DISPLAY_NAME_MAPPINGS as IMAGE_CHANNEL_MATCH_DISPLAY_NAME_MAPPINGS,
     )
+    from .src.text_overlay import (  # type: ignore[attr-defined] # noqa: F401
+        NODE_CLASS_MAPPINGS as TEXT_OVERLAY_NODE_CLASS_MAPPINGS,
+        NODE_DISPLAY_NAME_MAPPINGS as TEXT_OVERLAY_DISPLAY_NAME_MAPPINGS,
+    )
 else:  # pragma: no cover - direct execution fallback
     _ROOT_DIR = pathlib.Path(__file__).resolve().parent
     _load_module_from_path("masking", _ROOT_DIR / "src" / "masking.py")
@@ -118,6 +122,9 @@ else:  # pragma: no cover - direct execution fallback
     bounding_box_module = _load_module_from_path("mask_bounding_box", _ROOT_DIR / "src" / "mask_bounding_box.py")
     image_channel_match_module = _load_module_from_path(
         "image_channel_match", _ROOT_DIR / "src" / "image_channel_match.py"
+    )
+    text_overlay_module = _load_module_from_path(
+        "text_overlay", _ROOT_DIR / "src" / "text_overlay.py"
     )
 
     STATS_NODE_CLASS_MAPPINGS = getattr(stats_module, "NODE_CLASS_MAPPINGS")
@@ -155,7 +162,9 @@ else:  # pragma: no cover - direct execution fallback
     BOUNDING_BOX_NODE_CLASS_MAPPINGS = getattr(bounding_box_module, "NODE_CLASS_MAPPINGS")
     BOUNDING_BOX_DISPLAY_NAME_MAPPINGS = getattr(bounding_box_module, "NODE_DISPLAY_NAME_MAPPINGS")
     IMAGE_CHANNEL_MATCH_NODE_CLASS_MAPPINGS = getattr(image_channel_match_module, "NODE_CLASS_MAPPINGS")
+    TEXT_OVERLAY_NODE_CLASS_MAPPINGS = getattr(text_overlay_module, "NODE_CLASS_MAPPINGS")
     IMAGE_CHANNEL_MATCH_DISPLAY_NAME_MAPPINGS = getattr(image_channel_match_module, "NODE_DISPLAY_NAME_MAPPINGS")
+    TEXT_OVERLAY_DISPLAY_NAME_MAPPINGS = getattr(text_overlay_module, "NODE_DISPLAY_NAME_MAPPINGS")
 
 NODE_CLASS_MAPPINGS: Dict[str, Any] = {
     **DRAG_NODE_CLASS_MAPPINGS,
@@ -175,6 +184,7 @@ NODE_CLASS_MAPPINGS: Dict[str, Any] = {
     **IMAGE_COMPARE_NODE_CLASS_MAPPINGS,
     **BOUNDING_BOX_NODE_CLASS_MAPPINGS,
     **IMAGE_CHANNEL_MATCH_NODE_CLASS_MAPPINGS,
+    **TEXT_OVERLAY_NODE_CLASS_MAPPINGS,
     **STATS_NODE_CLASS_MAPPINGS,
 }
 NODE_DISPLAY_NAME_MAPPINGS: Dict[str, str] = {
@@ -195,6 +205,7 @@ NODE_DISPLAY_NAME_MAPPINGS: Dict[str, str] = {
     **IMAGE_COMPARE_DISPLAY_NAME_MAPPINGS,
     **BOUNDING_BOX_DISPLAY_NAME_MAPPINGS,
     **IMAGE_CHANNEL_MATCH_DISPLAY_NAME_MAPPINGS,
+    **TEXT_OVERLAY_DISPLAY_NAME_MAPPINGS,
     **STATS_DISPLAY_NAME_MAPPINGS,
 }
 

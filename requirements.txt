@@ -3,4 +3,5 @@ torch>=2.1
 einops>=0.7
 pyyaml>=6.0.3
 pillow>=10.1
+markdown-it-py>=3.0
 pytest
